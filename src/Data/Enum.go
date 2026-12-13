@@ -1,3 +1,5 @@
+package enums
+
 import "unicode/utf8"
 
 var latin1CharTable = func() [256]string {

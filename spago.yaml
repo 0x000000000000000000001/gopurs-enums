@@ -1,1 +1,43 @@
-spago.go.yaml
+package:
+  name: enums
+  dependencies:
+    - control
+    - either
+    - gen
+    - maybe
+    - newtype
+    - nonempty
+    - partial
+    - prelude
+    - tuples
+    - unfoldable
+
+  test:
+    main: Test.Main
+    dependencies:
+      - assert
+      - console
+      - effect
+
+workspace:
+  packageSet:
+    registry: 77.10.1
+  extraPackages:
+    assert:
+      path: "../gopurs-assert"
+    console:
+      path: "../gopurs-console"
+    effect:
+      path: "../gopurs-effect"
+    foldable-traversable:
+      path: "../gopurs-foldable-traversable"
+    partial:
+      path: "../gopurs-partial"
+    prelude:
+      path: "../gopurs-prelude"
+    refs:
+      path: "../gopurs-refs"
+    unfoldable:
+      path: "../gopurs-unfoldable"
+    unsafe-coerce:
+      path: "../gopurs-unsafe-coerce"

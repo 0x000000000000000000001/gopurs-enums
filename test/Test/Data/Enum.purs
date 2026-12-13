@@ -2,7 +2,7 @@ module Test.Data.Enum (testEnum) where
 
 import Prelude
 
-import Data.Enum (class BoundedEnum, class Enum, Cardinality, defaultCardinality, defaultFromEnum, defaultToEnum, downFrom, downFromIncluding, enumFromThenTo, enumFromTo, fromEnum, toEnum, upFrom, upFromIncluding)
+import Data.Enum (class BoundedEnum, class Enum, Cardinality, defaultCardinality, defaultFromEnum, defaultToEnum, downFrom, downFromIncluding, enumFromThenTo, enumFromTo, fromEnum, pred, succ, toEnum, toEnumWithDefaults, upFrom, upFromIncluding)
 import Data.Maybe (Maybe(..))
 import Data.Newtype (unwrap)
 import Data.NonEmpty ((:|))
@@ -205,4 +205,107 @@ testEnum = do
   assertEqual
     { actual: Just 'a'
     , expected: toEnum (fromEnum 'a')
+    }
+
+  log "Char boundaries (bottom, top, out-of-range)"
+  assertEqual { actual: fromEnum (bottom :: Char), expected: 0 }
+  assertEqual { actual: fromEnum '\x0000', expected: 0 }
+  assertEqual { actual: toEnum 0, expected: Just '\x0000' }
+  assertEqual { actual: pred '\x0000', expected: Nothing }
+  assertEqual { actual: succ '\x0000', expected: Just '\x0001' }
+  assertEqual { actual: pred =<< succ '\x0000', expected: Just '\x0000' }
+
+  assertEqual { actual: fromEnum (top :: Char), expected: 65535 }
+  assertEqual { actual: fromEnum '\xffff', expected: 65535 }
+  assertEqual { actual: toEnum 65535, expected: Just '\xffff' }
+  assertEqual { actual: succ '\xffff', expected: Nothing }
+  assertEqual { actual: pred '\xffff', expected: Just '\xfffe' }
+  assertEqual { actual: succ =<< pred '\xffff', expected: Just '\xffff' }
+
+  assertEqual { actual: toEnum (-1) :: Maybe Char, expected: Nothing }
+  assertEqual { actual: toEnum 65536 :: Maybe Char, expected: Nothing }
+  assertEqual { actual: toEnum (bottom :: Int) :: Maybe Char, expected: Nothing }
+  assertEqual { actual: toEnumWithDefaults 'a' 'z' (-1), expected: 'a' }
+  assertEqual { actual: toEnumWithDefaults 'a' 'z' 65536, expected: 'z' }
+  assertEqual { actual: toEnumWithDefaults 'a' 'z' 98, expected: 'b' }
+
+  log "Char ASCII and multi-byte UTF-8 boundaries"
+  assertEqual { actual: fromEnum 'a', expected: 97 }
+  assertEqual { actual: toEnum 97, expected: Just 'a' }
+  assertEqual { actual: succ 'a', expected: Just 'b' }
+  assertEqual { actual: pred 'b', expected: Just 'a' }
+
+  assertEqual { actual: fromEnum '\x007f', expected: 127 }
+  assertEqual { actual: toEnum 127, expected: Just '\x007f' }
+  assertEqual { actual: succ '\x007f', expected: Just '\x0080' }
+  assertEqual { actual: pred '\x0080', expected: Just '\x007f' }
+
+  assertEqual { actual: fromEnum 'é', expected: 233 }
+  assertEqual { actual: toEnum 233, expected: Just 'é' }
+  assertEqual { actual: succ 'é', expected: Just 'ê' }
+  assertEqual { actual: pred 'ê', expected: Just 'é' }
+
+  assertEqual { actual: fromEnum '\x00ff', expected: 255 }
+  assertEqual { actual: succ '\x00ff', expected: Just '\x0100' }
+  assertEqual { actual: pred '\x0100', expected: Just '\x00ff' }
+
+  assertEqual { actual: fromEnum '\x07ff', expected: 0x07ff }
+  assertEqual { actual: succ '\x07ff', expected: Just '\x0800' }
+  assertEqual { actual: pred '\x0800', expected: Just '\x07ff' }
+
+  assertEqual { actual: fromEnum '€', expected: 0x20ac }
+  assertEqual { actual: toEnum 0x20ac, expected: Just '€' }
+  assertEqual { actual: pred =<< succ '€', expected: Just '€' }
+
+  assertEqual { actual: fromEnum '中', expected: 0x4e2d }
+  assertEqual { actual: toEnum 0x4e2d, expected: Just '中' }
+  assertEqual { actual: fromEnum <$> succ '中', expected: Just 0x4e2e }
+  assertEqual { actual: fromEnum <$> pred '中', expected: Just 0x4e2c }
+
+  log "Char UTF-16 surrogate boundaries (0xD800..0xDFFF)"
+  assertEqual { actual: fromEnum <$> (toEnum 0xd7ff :: Maybe Char), expected: Just 0xd7ff }
+  assertEqual { actual: fromEnum <$> (succ =<< (toEnum 0xd7ff :: Maybe Char)), expected: Just 0xd800 }
+
+  assertEqual { actual: fromEnum <$> (toEnum 0xd800 :: Maybe Char), expected: Just 0xd800 }
+  assertEqual { actual: fromEnum <$> (pred =<< (toEnum 0xd800 :: Maybe Char)), expected: Just 0xd7ff }
+  assertEqual { actual: fromEnum <$> (succ =<< (toEnum 0xd800 :: Maybe Char)), expected: Just 0xd801 }
+  assertEqual { actual: fromEnum <$> (pred =<< succ =<< (toEnum 0xd800 :: Maybe Char)), expected: Just 0xd800 }
+
+  assertEqual { actual: fromEnum <$> (toEnum 0xdc00 :: Maybe Char), expected: Just 0xdc00 }
+  assertEqual { actual: fromEnum <$> (pred =<< (toEnum 0xdc00 :: Maybe Char)), expected: Just 0xdbff }
+  assertEqual { actual: fromEnum <$> (succ =<< (toEnum 0xdc00 :: Maybe Char)), expected: Just 0xdc01 }
+  assertEqual { actual: fromEnum <$> (pred =<< succ =<< (toEnum 0xdc00 :: Maybe Char)), expected: Just 0xdc00 }
+
+  assertEqual { actual: fromEnum <$> (toEnum 0xdfff :: Maybe Char), expected: Just 0xdfff }
+  assertEqual { actual: fromEnum <$> (pred =<< (toEnum 0xdfff :: Maybe Char)), expected: Just 0xdffe }
+  assertEqual { actual: fromEnum <$> (succ =<< (toEnum 0xdfff :: Maybe Char)), expected: Just 0xe000 }
+  assertEqual { actual: fromEnum <$> (pred =<< (toEnum 0xe000 :: Maybe Char)), expected: Just 0xdfff }
+
+  assertEqual
+    { actual: ((<) <$> (toEnum 0xd7ff :: Maybe Char) <*> (toEnum 0xd800 :: Maybe Char))
+    , expected: Just true
+    }
+  assertEqual
+    { actual: ((<) <$> (toEnum 0xd800 :: Maybe Char) <*> (toEnum 0xdc00 :: Maybe Char))
+    , expected: Just true
+    }
+  assertEqual
+    { actual: ((<) <$> (toEnum 0xdc00 :: Maybe Char) <*> (toEnum 0xdfff :: Maybe Char))
+    , expected: Just true
+    }
+  assertEqual
+    { actual: ((<) <$> (toEnum 0xdfff :: Maybe Char) <*> (toEnum 0xe000 :: Maybe Char))
+    , expected: Just true
+    }
+  assertEqual
+    { actual: map fromEnum <$> (enumFromTo <$> (toEnum 0xd7fe :: Maybe Char) <*> (toEnum 0xd802 :: Maybe Char))
+    , expected: Just [0xd7fe, 0xd7ff, 0xd800, 0xd801, 0xd802]
+    }
+  assertEqual
+    { actual: map fromEnum <$> (enumFromTo <$> (toEnum 0xdffe :: Maybe Char) <*> (toEnum 0xe001 :: Maybe Char))
+    , expected: Just [0xdffe, 0xdfff, 0xe000, 0xe001]
+    }
+  assertEqual
+    { actual: map fromEnum <$> (enumFromTo <$> (toEnum 0xd801 :: Maybe Char) <*> (toEnum 0xd7fe :: Maybe Char))
+    , expected: Just [0xd801, 0xd800, 0xd7ff, 0xd7fe]
     }
